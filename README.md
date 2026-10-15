@@ -84,7 +84,17 @@ python -m morning_news.digest --send
 5. 成功後、Pages の URL で朝刊を確認（ジョブの `deploy` 環境に URL が出る）
 6. スケジュール: `30 21 * * *`（UTC）= 毎日 **6:30 JST**（土日含む・自動）
 
-**毎日の自動反映は有効です。** Actions の `Morning News Digest` が毎朝走り、生成した `site/` を GitHub Pages にデプロイします。手動確認は Actions → Run workflow からいつでもできます。
+**毎日の自動反映は、ワークフローが有効なあいだ続きます。** Actions の `Morning News Digest` が毎朝走り、生成した `site/` を GitHub Pages にデプロイします。手動確認は Actions → Run workflow からいつでもできます。
+
+公開リポジトリでは、**60日間コミットが無い**と GitHub が `schedule` を自動で無効にします（状態 `disabled_inactivity`）。朝刊の Pages デプロイはコミットを作らないため、コードを変更しない期間が続くと毎朝の更新が止まります。
+
+再発防止は `.github/workflows/keepalive.yml` です。
+
+- 毎日 12:10 JST に、`Morning News Digest` と keepalive 自身を再有効化する
+- 最終コミットが 21 日以上前のときだけ `.github/keepalive-stamp.txt` を push し、60日の無活動判定をリセットする
+- 21日未満のときはコミットしない
+
+更新が止まっているときは、Actions で `Morning News Digest` を Enable workflow にしてから Run workflow を実行します。keepalive を main に入れたあとは、次の 12:10 JST 以降に再有効化も走ります。
 
 SMTP Secrets が無い場合でもサイト公開は行われます。メールはスキップされます。
 
@@ -114,4 +124,5 @@ pytest -q
 - 日経・NHK などは公式ページが会員向けの場合があります。朝刊では「見出しのみ」と明示します。
 - Yahoo・毎日など無料で読める想定の記事は「無料記事を開く」と表示します。
 - GitHub Actions の `schedule` は負荷により数分遅れることがあります。
+- 公開リポジトリの `schedule` は、60日コミットが無いと無効になります。朝刊サイトの更新だけでは活動になりません。
 - Pages の URL はリポジトリが public の場合、誰でも閲覧できます。private にする場合は GitHub のプラン制限に注意してください。

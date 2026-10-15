@@ -1,0 +1,60 @@
+name: Keep scheduled workflows alive
+
+# 公開リポジトリは 60 日コミットが無いと schedule を無効化する。
+# 朝刊の Pages デプロイはコミットを残さないため、ここで活動を残して再有効化する。
+on:
+  schedule:
+    # 毎日 12:10 JST = 03:10 UTC。朝刊 (21:30 UTC) とはずらす。
+    - cron: "10 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Re-enable scheduled workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/morning-digest.yml/enable"
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/keepalive.yml/enable"
+
+      - name: Record activity when the default branch is stale
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD"
+          last_epoch="$(git log -1 --format=%ct)"
+          now_epoch="$(date +%s)"
+          decision="$(python -m morning_news.keepalive --last-commit-epoch "${last_epoch}" --now-epoch "${now_epoch}")"
+          echo "keepalive_decision=${decision}"
+          if [ "${decision}" != "record" ]; then
+            exit 0
+          fi
+
+          stamp=".github/keepalive-stamp.txt"
+          {
+            echo "# 公開リポジトリの schedule 無効化（60日無活動）を避ける活動記録"
+            date -u +"%Y-%m-%dT%H:%M:%SZ"
+          } > "${stamp}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "${stamp}"
+          git commit -m "chore: keep scheduled workflows active" -m "Why: public repos disable schedule after 60 days without a commit. Pages deploys do not count."
+          git push

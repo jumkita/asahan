@@ -1,5 +1,7 @@
 name: Morning News Digest
 
+# 公開リポジトリは 60 日コミットが無いと、この schedule を GitHub が止める。
+# Pages デプロイは活動にならない。再発防止は keepalive.yml。
 on:
   schedule:
     # 06:30 JST = 21:30 UTC (前日)
